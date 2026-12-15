@@ -1,6 +1,6 @@
 # GPT-2 Email Reply Generator
 **Final Project — Transformers Course**
-Danny Byers · Sean [Last] · Nick [Last]
+Danny Byers · Sean Murphy · Nick [Last]
 
 ## Video Presentation
 📹 [Watch the recorded presentation](#) ← add Zoom link here before submitting
