@@ -1,68 +1,76 @@
-# app.py - GPT-2 Email Reply Generator (ZeroGPU compatible)
+# app.py - GPT-2 email demo (Condition 4). Runs on HuggingFace ZeroGPU, a local GPU, or CPU.
 import gradio as gr
-import spaces
 import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+try:
+    import spaces  # only needed on HuggingFace ZeroGPU
+    gpu = spaces.GPU
+except ImportError:
+    def gpu(fn):
+        return fn
 
 MODEL = "dbyers15/gpt2-email-reply"
 SEP_TOKEN = "<|reply|>"
+MAX_INPUT_TOKENS = 400
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL)
 model = AutoModelForCausalLM.from_pretrained(MODEL)
 model.eval()
+SEP_ID = tokenizer.convert_tokens_to_ids(SEP_TOKEN)
 
-@spaces.GPU
+
+@gpu
 def generate_reply(email_text, temperature, max_tokens):
     if not email_text.strip():
-        return "Please paste an email to reply to."
-    prompt = f"{email_text.strip()}{SEP_TOKEN}"
-    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=400)
-    inputs = {k: v.to("cuda") for k, v in inputs.items()}
+        return "Please paste an email first."
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(device)
+    # Truncate the email first, then add the separator, so long emails never lose it.
+    ids = tokenizer(email_text.strip(), truncation=True, max_length=MAX_INPUT_TOKENS)["input_ids"]
+    input_ids = torch.tensor([ids + [SEP_ID]], device=device)
     with torch.no_grad():
         output = model.generate(
-            **inputs,
+            input_ids=input_ids,
+            attention_mask=torch.ones_like(input_ids),
             max_new_tokens=int(max_tokens),
             temperature=float(temperature),
             top_k=50,
             do_sample=True,
             repetition_penalty=1.3,
             eos_token_id=tokenizer.eos_token_id,
-            pad_token_id=tokenizer.eos_token_id,
+            pad_token_id=tokenizer.pad_token_id,
         )
-    full_text = tokenizer.decode(output[0], skip_special_tokens=True)
-    if SEP_TOKEN in full_text:
-        return full_text.split(SEP_TOKEN)[-1].strip()
-    return full_text[len(email_text):].strip()
+    # Decode only the newly generated tokens.
+    return tokenizer.decode(output[0][input_ids.shape[1]:], skip_special_tokens=True).strip()
 
-with gr.Blocks(theme=gr.themes.Soft(), title="GPT-2 Email Reply Generator") as demo:
+
+with gr.Blocks(title="GPT-2 Email Generator") as demo:
     gr.Markdown("""
-    # 📧 GPT-2 Email Reply Generator
-    Fine-tuned on the Enron email corpus to generate contextually appropriate reply drafts.
-    Paste any email below and click **Generate Reply**.
+    # 📧 GPT-2 Email Generator
+    GPT-2 small fine-tuned on filtered Enron emails (Condition 4 in our project).
+    Paste an email and click **Generate**. The model was trained on (email, subject line) pairs,
+    so expect short, subject-line-style output instead of a full reply.
     """)
     with gr.Row():
         with gr.Column():
             email_input = gr.Textbox(
                 label="Received Email",
-                placeholder="Paste the email you want to reply to...",
+                placeholder="Paste an email...",
                 lines=8,
             )
             with gr.Row():
                 temp_slider = gr.Slider(
                     minimum=0.5, maximum=1.5, value=0.75, step=0.05,
-                    label="Temperature (higher = more creative)"
+                    label="Temperature (higher = more random)",
                 )
                 tokens_slider = gr.Slider(
                     minimum=30, maximum=150, value=80, step=10,
-                    label="Max reply length (tokens)"
+                    label="Max output length (tokens)",
                 )
-            generate_btn = gr.Button("Generate Reply", variant="primary")
+            generate_btn = gr.Button("Generate", variant="primary")
         with gr.Column():
-            reply_output = gr.Textbox(
-                label="Generated Reply Draft",
-                lines=10,
-                interactive=False,
-            )
+            reply_output = gr.Textbox(label="Model Output", lines=10, interactive=False)
     gr.Examples(
         examples=[
             ["Hi, just wanted to follow up on the report from last week. Any update?", 0.75, 80],
@@ -78,4 +86,5 @@ with gr.Blocks(theme=gr.themes.Soft(), title="GPT-2 Email Reply Generator") as d
         outputs=reply_output,
     )
 
-demo.launch()
+if __name__ == "__main__":
+    demo.launch()
