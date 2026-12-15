@@ -6,6 +6,7 @@ Danny Byers · Sean Murphy · Nick Perrotta
 | --- | --- |
 | 📹 **Video** | **TODO: add Zoom link before submitting** |
 | 🤖 **Live demo** | [HuggingFace Space](https://huggingface.co/spaces/dbyers15/email-reply-generator) (if it is down, see [Run the demo locally](#run-the-demo-locally)) |
+| 📊 **Slides** | [`GPT-2 Email Reply Generator.pdf`](GPT-2%20Email%20Reply%20Generator.pdf) |
 | 📓 **Code** | [`EmailReplyGenerator.ipynb`](EmailReplyGenerator.ipynb) |
 | 📄 **All outputs** | [`results/sample_outputs.md`](results/sample_outputs.md) |
 
