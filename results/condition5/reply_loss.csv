@@ -1,0 +1,5 @@
+model,test_emails,reply_loss,perplexity
+C1 baseline,1091,4.0477,57.27
+C4 subject lines (filtered),1091,4.1551,63.76
+C5a real replies,1091,3.3497,28.5
+"C5b real replies, masked loss",1091,3.4154,30.43
